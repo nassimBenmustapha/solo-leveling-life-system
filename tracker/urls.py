@@ -1,0 +1,42 @@
+from django.contrib.auth import views as auth_views
+from django.urls import path
+
+from . import views
+
+urlpatterns = [
+    path('', views.landing_view, name='landing'),
+    path('dashboard/', views.dashboard, name='dashboard'),
+    path('lang/<str:lang_code>/', views.set_language, name='set_language'),
+    path('login/', auth_views.LoginView.as_view(template_name='tracker/login.html'), name='login'),
+    path('logout/', auth_views.LogoutView.as_view(), name='logout'),
+    path('register/', views.register_view, name='register'),
+    path('objectives/', views.objectives_list, name='objectives_list'),
+    path('objectives/create/', views.objective_create, name='objective_create'),
+    path('objectives/<int:pk>/complete/', views.objective_complete, name='objective_complete'),
+    path('objectives/<int:pk>/delete/', views.objective_delete, name='objective_delete'),
+    path('finance/', views.finance_list, name='finance_list'),
+    path('finance/budget/', views.set_budget, name='set_budget'),
+    path('finance/currency/', views.set_currency, name='set_currency'),
+    path('finance/create/', views.transaction_create, name='transaction_create'),
+    path('finance/<int:pk>/delete/', views.transaction_delete, name='transaction_delete'),
+    path('training/', views.training_list, name='training_list'),
+    path('training/create/', views.training_create, name='training_create'),
+    path('training/<int:pk>/delete/', views.training_delete, name='training_delete'),
+    path('learning/', views.learning_list, name='learning_list'),
+    path('learning/create/', views.learning_create, name='learning_create'),
+    path('learning/<int:pk>/delete/', views.learning_delete, name='learning_delete'),
+    path('dopamine/', views.dopamine_list, name='dopamine_list'),
+    path('dopamine/create/', views.dopamine_create, name='dopamine_create'),
+    path('dopamine/<int:pk>/reset/', views.dopamine_reset, name='dopamine_reset'),
+    path('dopamine/<int:pk>/delete/', views.dopamine_delete, name='dopamine_delete'),
+    path('vault/', views.vault_list, name='vault_list'),
+    path('vault/create/', views.vault_create, name='vault_create'),
+    path('vault/<int:pk>/delete/', views.vault_delete, name='vault_delete'),
+    path('notes/', views.notes_list, name='notes_list'),
+    path('notes/create/', views.note_create, name='note_create'),
+    path('notes/<int:pk>/delete/', views.note_delete, name='note_delete'),
+    path('compare/', views.compare_view, name='compare_view'),
+    path('compare/create/', views.compare_create, name='compare_create'),
+    path('compare/<int:pk>/delete/', views.compare_delete, name='compare_delete'),
+    path('settings/', views.settings_view, name='settings_view'),
+]

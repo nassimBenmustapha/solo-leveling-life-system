@@ -1,0 +1,183 @@
+{% extends 'tracker/base.html' %}
+{% block title %}SYSTEM // Time-Shift Comparison{% endblock %}
+
+{% block content %}
+<!-- Side-by-Side Comparison Cards -->
+<div class="sys-grid-4" style="grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); margin-bottom: 1.5rem;">
+    {% if past_version %}
+    <div class="sys-panel">
+        <div class="rank-badge rank-E" style="margin-bottom:0.5rem;">PAST SELF (-{{ past_version.years_offset }}Y)</div>
+        <h3 style="color:var(--text-muted); margin-bottom:0.5rem;">{{ past_version.label }}</h3>
+        <p>Level: <strong>{{ past_version.level }}</strong></p>
+        <p>Balance: <strong>{{ past_version.balance }} {{ profile.currency_symbol }}</strong></p>
+        <p>Weight: <strong>{% if past_version.weight_kg %}{{ past_version.weight_kg }} kg{% else %}-{% endif %}</strong></p>
+        <p>Skills: <strong>{{ past_version.skills_score }}/100</strong></p>
+        <p>Books Read: <strong>{{ past_version.books_read }}</strong></p>
+        <p>Knowledge: <strong>{{ past_version.knowledge_score }}/100</strong></p>
+        <p>Self-Control: <strong>{{ past_version.self_control_score }}/100</strong></p>
+        <p>Network / Comm: <strong>{{ past_version.communication_score }}/100</strong></p>
+    </div>
+    {% endif %}
+
+    <div class="sys-panel" style="border-color: var(--cyan);">
+        <div class="rank-badge rank-C" style="margin-bottom:0.5rem;">CURRENT SELF (NOW)</div>
+        <h3 style="color:var(--cyan); margin-bottom:0.5rem;">{{ user.username|upper }} ({{ profile.rank }}-Rank)</h3>
+        <p>Level: <strong>{{ profile.level }}</strong></p>
+        <p>Balance: <strong class="text-gold">{{ current_balance }} {{ profile.currency_symbol }}</strong></p>
+        <p>Weight: <strong>{% if current_weight %}{{ current_weight }} kg{% else %}-{% endif %}</strong></p>
+        <p>Skills: <strong class="text-green">{{ current_skills }}/100</strong></p>
+        <p>Books Read: <strong class="text-cyan">{{ current_books }}</strong></p>
+        <p>Knowledge: <strong class="text-green">{{ current_knowledge }}/100</strong></p>
+        <p>Self-Control: <strong class="text-green">{{ current_self_control }}/100</strong></p>
+        <p>Network / Comm: <strong class="text-green">{{ current_communication }}/100</strong></p>
+    </div>
+
+    {% if future_version %}
+    <div class="sys-panel" style="border-color: var(--gold);">
+        <div class="rank-badge rank-S" style="margin-bottom:0.5rem;">FUTURE SELF (+{{ future_version.years_offset }}Y)</div>
+        <h3 style="color:var(--gold); margin-bottom:0.5rem;">{{ future_version.label }}</h3>
+        <p>Target Level: <strong>{{ future_version.level }}</strong></p>
+        <p>Target Balance: <strong class="text-gold">{{ future_version.balance }} {{ profile.currency_symbol }}</strong></p>
+        <p>Target Weight: <strong>{% if future_version.weight_kg %}{{ future_version.weight_kg }} kg{% else %}-{% endif %}</strong></p>
+        <p>Target Skills: <strong class="text-gold">{{ future_version.skills_score }}/100</strong></p>
+        <p>Target Books: <strong class="text-gold">{{ future_version.books_read }}</strong></p>
+        <p>Target Knowledge: <strong class="text-gold">{{ future_version.knowledge_score }}/100</strong></p>
+        <p>Target Self-Control: <strong class="text-gold">{{ future_version.self_control_score }}/100</strong></p>
+        <p>Target Network / Comm: <strong class="text-gold">{{ future_version.communication_score }}/100</strong></p>
+    </div>
+    {% endif %}
+</div>
+
+<div class="sys-grid-2" style="grid-template-columns: 1fr 2fr;">
+    <div class="sys-panel">
+        <div class="sys-title">[ ADD PAST / FUTURE VERSION ]</div>
+        <form method="post" action="{% url 'compare_create' %}">
+            {% csrf_token %}
+            {% for field in form %}
+                <div class="sys-form-group">
+                    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                </div>
+            {% endfor %}
+            <button type="submit" class="sys-btn" style="width:100%;">Save Snapshot</button>
+        </form>
+    </div>
+
+    <div class="sys-panel">
+        <div class="sys-title">[ TIME-SHIFT RADAR &amp; SNAPSHOTS ]</div>
+        <div style="max-width: 340px; margin: 0 auto 1.5rem;">
+            <canvas id="compareRadarChart" height="240"></canvas>
+        </div>
+
+        {% if versions %}
+        <table class="sys-table">
+            <thead>
+                <tr>
+                    <th>Version</th>
+                    <th>Level</th>
+                    <th>Balance</th>
+                    <th>Skills</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for v in versions %}
+                <tr>
+                    <td>
+                        <span class="rank-badge {% if v.version_type == 'FUTURE' %}rank-S{% else %}rank-E{% endif %}">
+                            {% if v.version_type == 'PAST' %}-{% else %}+{% endif %}{{ v.years_offset }}Y
+                        </span>
+                        <strong>{{ v.label }}</strong>
+                    </td>
+                    <td>Lv.{{ v.level }}</td>
+                    <td>{{ v.balance }} {{ profile.currency_symbol }}</td>
+                    <td>{{ v.skills_score }}/100</td>
+                    <td>
+                        <form method="post" action="{% url 'compare_delete' v.pk %}">
+                            {% csrf_token %}
+                            <button type="submit" class="sys-btn sys-btn-danger" style="padding:0.2rem 0.5rem;font-size:0.75rem;">{{ t.drop }}</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% endif %}
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+(function () {
+    const ctx = document.getElementById('compareRadarChart');
+    if (!ctx) return;
+
+    const datasets = [{
+        label: 'Current Self',
+        data: [
+            Math.min(100, {{ profile.level }} * 5),
+            {{ current_skills }},
+            {{ current_knowledge }},
+            {{ current_self_control }},
+            {{ current_communication }}
+        ],
+        borderColor: '#00e5ff',
+        backgroundColor: 'rgba(0, 229, 255, 0.16)',
+        borderWidth: 2
+    }];
+
+    {% if past_version %}
+    datasets.push({
+        label: '{{ past_version.label|escapejs }} (-{{ past_version.years_offset }}Y)',
+        data: [
+            Math.min(100, {{ past_version.level }} * 5),
+            {{ past_version.skills_score }},
+            {{ past_version.knowledge_score }},
+            {{ past_version.self_control_score }},
+            {{ past_version.communication_score }}
+        ],
+        borderColor: '#7e94b5',
+        backgroundColor: 'rgba(126, 148, 181, 0.12)',
+        borderWidth: 1.5
+    });
+    {% endif %}
+
+    {% if future_version %}
+    datasets.push({
+        label: '{{ future_version.label|escapejs }} (+{{ future_version.years_offset }}Y)',
+        data: [
+            Math.min(100, {{ future_version.level }} * 5),
+            {{ future_version.skills_score }},
+            {{ future_version.knowledge_score }},
+            {{ future_version.self_control_score }},
+            {{ future_version.communication_score }}
+        ],
+        borderColor: '#ffd166',
+        backgroundColor: 'rgba(255, 209, 102, 0.14)',
+        borderWidth: 2
+    });
+    {% endif %}
+
+    new Chart(ctx, {
+        type: 'radar',
+        data: {
+            labels: ['Level', 'Skills', 'Knowledge', 'Self-Control', 'Network/Comm'],
+            datasets: datasets
+        },
+        options: {
+            scales: {
+                r: {
+                    min: 0,
+                    max: 100,
+                    ticks: { display: false },
+                    grid: { color: 'rgba(0, 229, 255, 0.15)' },
+                    angleLines: { color: 'rgba(0, 229, 255, 0.15)' },
+                    pointLabels: { color: '#e2f1ff' }
+                }
+            },
+            plugins: { legend: { labels: { color: '#e2f1ff' } } }
+        }
+    });
+})();
+</script>
+{% endblock %}

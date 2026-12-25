@@ -1,0 +1,31 @@
+{% extends 'tracker/base.html' %}
+{% block title %}SYSTEM // Player Awakening{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper">
+    <div class="sys-panel auth-card">
+        <div class="sys-title">[ PLAYER AWAKENING ]</div>
+        <p style="margin-bottom: 1.5rem; color: var(--text-muted);">
+            Initialize your Hunter profile to track life quests, XP, and treasury.
+        </p>
+
+        <form method="post">
+            {% csrf_token %}
+            {% for field in form %}
+                <div class="sys-form-group">
+                    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                    {% if field.errors %}
+                        <small class="text-red">{{ field.errors|striptags }}</small>
+                    {% endif %}
+                </div>
+            {% endfor %}
+            <button type="submit" class="sys-btn" style="width:100%;margin-top:0.5rem;">Awaken</button>
+        </form>
+
+        <p style="margin-top: 1.2rem; text-align:center; color: var(--text-muted);">
+            Already awakened? <a href="{% url 'login' %}">Login here</a>
+        </p>
+    </div>
+</div>
+{% endblock %}

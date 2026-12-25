@@ -1,0 +1,35 @@
+{% extends 'tracker/base.html' %}
+{% block title %}SYSTEM // Player Login{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper" style="min-height: 75vh;">
+    <div class="sys-panel auth-card">
+        <div class="sys-title">{{ t.login_title }}</div>
+        <p style="margin-bottom: 1.5rem; color: var(--text-muted);">
+            {{ t.login_prompt }}
+        </p>
+
+        <form method="post">
+            {% csrf_token %}
+            {% if form.errors %}
+                <div class="sys-alert" style="border-color:var(--red);color:var(--red);background:rgba(255,59,92,0.1);">
+                    [ ERROR ] Invalid Hunter credentials.
+                </div>
+            {% endif %}
+            <div class="sys-form-group">
+                <label for="id_username">{{ t.login_user }}</label>
+                <input type="text" name="username" id="id_username" required autofocus>
+            </div>
+            <div class="sys-form-group">
+                <label for="id_password">{{ t.login_pass }}</label>
+                <input type="password" name="password" id="id_password" required>
+            </div>
+            <button type="submit" class="sys-btn" style="width:100%;margin-top:0.5rem;">{{ t.login_btn }}</button>
+        </form>
+
+        <p style="margin-top: 1.2rem; text-align:center; color: var(--text-muted);">
+            Demo Hunter: <code>root</code> / <code>root123</code>
+        </p>
+    </div>
+</div>
+{% endblock %}

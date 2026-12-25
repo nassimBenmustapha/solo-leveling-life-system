@@ -1,0 +1,52 @@
+{% extends 'tracker/base.html' %}
+{% block title %}SYSTEM // Motivation Vault{% endblock %}
+
+{% block content %}
+<div class="sys-grid-2" style="grid-template-columns: 1fr 2fr;">
+    <div class="sys-panel">
+        <div class="sys-title">[ SAVE SHORTCUT / MEDIA ]</div>
+        <form method="post" action="{% url 'vault_create' %}" enctype="multipart/form-data">
+            {% csrf_token %}
+            {% for field in form %}
+                <div class="sys-form-group">
+                    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                </div>
+            {% endfor %}
+            <button type="submit" class="sys-btn" style="width:100%;">Save to Vault</button>
+        </form>
+    </div>
+
+    <div class="sys-panel">
+        <div class="sys-title">[ MOTIVATION &amp; DISCIPLINE VAULT ]</div>
+        {% if items %}
+            <div class="sys-grid-2" style="grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));">
+                {% for item in items %}
+                <div class="sys-panel" style="padding:1rem;">
+                    <span class="rank-badge rank-C" style="margin-bottom:0.5rem;">{{ item.get_item_type_display }}</span>
+                    <h4 style="margin-bottom:0.5rem;">{{ item.title }}</h4>
+                    {% if item.url %}
+                        <p style="margin-bottom:0.5rem;"><a href="{{ item.url }}" target="_blank">[ Open Shortcut Link ]</a></p>
+                    {% endif %}
+                    {% if item.file %}
+                        {% if item.item_type == 'IMAGE' %}
+                            <img src="{{ item.file.url }}" alt="{{ item.title }}" style="width:100%;border-radius:4px;margin-bottom:0.5rem;">
+                        {% elif item.item_type == 'VIDEO' %}
+                            <video src="{{ item.file.url }}" controls style="width:100%;border-radius:4px;margin-bottom:0.5rem;"></video>
+                        {% else %}
+                            <p style="margin-bottom:0.5rem;"><a href="{{ item.file.url }}" target="_blank">[ Open File ]</a></p>
+                        {% endif %}
+                    {% endif %}
+                    <form method="post" action="{% url 'vault_delete' item.pk %}">
+                        {% csrf_token %}
+                        <button type="submit" class="sys-btn sys-btn-danger" style="padding:0.25rem 0.6rem;font-size:0.78rem;">{{ t.drop }}</button>
+                    </form>
+                </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <p class="text-muted">No links, images, or videos saved yet.</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

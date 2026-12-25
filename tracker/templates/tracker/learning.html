@@ -1,0 +1,76 @@
+{% extends 'tracker/base.html' %}
+{% block title %}SYSTEM // Knowledge &amp; Learning{% endblock %}
+
+{% block content %}
+<div class="sys-grid-4" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));">
+    <div class="sys-panel">
+        <div class="stat-label">Knowledge Entries</div>
+        <div class="stat-value">{{ total_logs }}</div>
+    </div>
+    <div class="sys-panel">
+        <div class="stat-label">XP Per Entry</div>
+        <div class="stat-value text-gold">+30 XP</div>
+    </div>
+</div>
+
+<div class="sys-grid-2" style="grid-template-columns: 1fr 2fr;">
+    <div class="sys-panel">
+        <div class="sys-title">[ ABSORB KNOWLEDGE ]</div>
+        <form method="post" action="{% url 'learning_create' %}" enctype="multipart/form-data">
+            {% csrf_token %}
+            {% for field in form %}
+                <div class="sys-form-group">
+                    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                </div>
+            {% endfor %}
+            <button type="submit" class="sys-btn" style="width:100%;">Log Knowledge (+30 XP)</button>
+        </form>
+    </div>
+
+    <div class="sys-panel">
+        <div class="sys-title">[ KNOWLEDGE ARCHIVE ]</div>
+        {% if logs %}
+            <table class="sys-table">
+                <thead>
+                    <tr>
+                        <th>Source &amp; Title</th>
+                        <th>New Information Learned</th>
+                        <th>XP</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for log in logs %}
+                    <tr>
+                        <td>
+                            <span class="rank-badge rank-B" style="margin-bottom:0.25rem;">{{ log.get_medium_display }}</span><br>
+                            <strong>{{ log.title }}</strong><br>
+                            <small class="text-muted">{{ log.duration_minutes }} min &bull; {{ log.date }}</small>
+                        </td>
+                        <td class="text-muted" style="max-width: 320px;">
+                            {{ log.key_takeaways|linebreaksbr }}
+                            {% if log.resource_url %}
+                                <br><a href="{{ log.resource_url }}" target="_blank" style="font-size:0.85rem;">[ Open Link ]</a>
+                            {% endif %}
+                            {% if log.resource_file %}
+                                <br><a href="{{ log.resource_file.url }}" target="_blank" style="font-size:0.85rem;">[ Download File ]</a>
+                            {% endif %}
+                        </td>
+                        <td class="text-gold">+{{ log.xp_reward }}</td>
+                        <td>
+                            <form method="post" action="{% url 'learning_delete' log.pk %}">
+                                {% csrf_token %}
+                                <button type="submit" class="sys-btn sys-btn-danger" style="padding:0.25rem 0.6rem;font-size:0.78rem;">{{ t.drop }}</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% else %}
+            <p class="text-muted">No books, podcasts, or notes logged yet.</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

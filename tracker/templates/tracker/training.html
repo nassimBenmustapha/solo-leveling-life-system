@@ -1,0 +1,108 @@
+{% extends 'tracker/base.html' %}
+{% block title %}SYSTEM // Training &amp; Recovery{% endblock %}
+
+{% block content %}
+<div class="sys-grid-4" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));">
+    <div class="sys-panel">
+        <div class="stat-label">Total Sessions</div>
+        <div class="stat-value">{{ total_sessions }}</div>
+    </div>
+    <div class="sys-panel">
+        <div class="stat-label">8h+ Sleep Days</div>
+        <div class="stat-value text-green">{{ sleep_ok_count }}</div>
+    </div>
+    <div class="sys-panel">
+        <div class="stat-label">Clean Diet (Makla)</div>
+        <div class="stat-value text-gold">{{ diet_ok_count }}</div>
+    </div>
+</div>
+
+<div style="display:flex; justify-content:flex-end; margin-bottom:0.8rem;">
+    <button type="button" id="toggleTrainingFormBtn" class="sys-btn" style="padding:0.35rem 0.9rem; font-size:0.82rem;">Show Log Form</button>
+</div>
+
+<div class="sys-grid-2" id="trainingMainGrid" style="grid-template-columns: 1fr;">
+    <div class="sys-panel" id="trainingFormPanel" style="display:none;">
+        <div class="sys-title">[ LOG TRAINING &amp; RECOVERY ]</div>
+        <form method="post" action="{% url 'training_create' %}">
+            {% csrf_token %}
+            {% for field in form %}
+                <div class="sys-form-group">
+                    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                </div>
+            {% endfor %}
+            <button type="submit" class="sys-btn" style="width:100%;">Complete Session (+XP)</button>
+        </form>
+    </div>
+
+    <div class="sys-panel">
+        <div class="sys-title">[ TRAINING LOG ]</div>
+        {% if sessions %}
+            <table class="sys-table">
+                <thead>
+                    <tr>
+                        <th>Sport / Focus</th>
+                        <th>Duration</th>
+                        <th>Weight / Height</th>
+                        <th>Sleep (8h)</th>
+                        <th>Makla</th>
+                        <th>XP</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for s in sessions %}
+                    <tr>
+                        <td>
+                            <strong>{{ s.get_sport_display }}</strong><br>
+                            <small class="text-muted">{{ s.get_focus_area_display }} &bull; {{ s.date }}</small>
+                        </td>
+                        <td>{{ s.duration_minutes }} min</td>
+                        <td class="text-muted">
+                            {% if s.weight_kg %}{{ s.weight_kg }} kg{% else %}-{% endif %} /
+                            {% if s.height_cm %}{{ s.height_cm }} cm{% else %}-{% endif %}
+                        </td>
+                        <td class="{% if s.sleep_hours >= 8 %}text-green{% else %}text-red{% endif %}">
+                            {{ s.sleep_hours }}h
+                        </td>
+                        <td>
+                            {% if s.diet_on_track %}
+                                <span class="text-green">CLEAN</span>
+                            {% else %}
+                                <span class="text-red">OFF</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-gold">+{{ s.xp_reward }}</td>
+                        <td>
+                            <form method="post" action="{% url 'training_delete' s.pk %}">
+                                {% csrf_token %}
+                                <button type="submit" class="sys-btn sys-btn-danger" style="padding:0.25rem 0.6rem;font-size:0.78rem;">{{ t.drop }}</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% else %}
+            <p class="text-muted">No training sessions logged yet. Start your first session!</p>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+(function () {
+    const btn = document.getElementById('toggleTrainingFormBtn');
+    const panel = document.getElementById('trainingFormPanel');
+    const grid = document.getElementById('trainingMainGrid');
+    if (!btn || !panel || !grid) return;
+
+    btn.addEventListener('click', () => {
+        const hidden = panel.style.display === 'none';
+        panel.style.display = hidden ? 'block' : 'none';
+        grid.style.gridTemplateColumns = hidden ? '1fr 2fr' : '1fr';
+        btn.textContent = hidden ? 'Hide Form' : 'Show Log Form';
+    });
+})();
+</script>
+{% endblock %}

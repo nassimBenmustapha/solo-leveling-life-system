@@ -1,0 +1,99 @@
+{% extends 'tracker/base.html' %}
+{% block title %}SYSTEM // Quest Log{% endblock %}
+
+{% block content %}
+<div class="sys-grid-2" style="grid-template-columns: 1fr 2fr;">
+    <div class="sys-panel">
+        <div class="sys-title">[ NEW QUEST ]</div>
+        <form method="post" action="{% url 'objective_create' %}">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="objectives_list">
+            {% for field in form %}
+                <div class="sys-form-group">
+                    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                </div>
+            {% endfor %}
+            <button type="submit" class="sys-btn" style="width:100%;">Accept Quest</button>
+        </form>
+    </div>
+
+    <div class="sys-panel">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:1rem;">
+            <div class="sys-title" style="margin-bottom:0;">[ QUEST LOG ]</div>
+            <div style="display:flex; gap:0.5rem;">
+                <a href="?status=all" class="sys-btn" style="padding:0.25rem 0.6rem;font-size:0.8rem;">All</a>
+                <a href="?status=active" class="sys-btn" style="padding:0.25rem 0.6rem;font-size:0.8rem;">Active</a>
+                <a href="?status=completed" class="sys-btn" style="padding:0.25rem 0.6rem;font-size:0.8rem;">Cleared</a>
+            </div>
+        </div>
+
+        {% if objectives %}
+            <table class="sys-table">
+                <thead>
+                    <tr>
+                        <th>Quest</th>
+                        <th>Rank</th>
+                        <th>XP</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for obj in objectives %}
+                    <tr>
+                        <td>
+                            <strong>{{ obj.title }}</strong><br>
+                            <small class="text-muted">{{ obj.get_category_display }} &bull; {{ obj.get_horizon_display }}{% if obj.due_date %} &bull; Due {{ obj.due_date }}{% endif %}</small>
+                        </td>
+                        <td><span class="rank-badge rank-{{ obj.difficulty }}">{{ obj.difficulty }}</span></td>
+                        <td class="text-gold">+{{ obj.xp_reward }}</td>
+                        <td>
+                            {% if obj.is_completed %}
+                                <span class="text-green">CLEARED</span>
+                            {% else %}
+                                <span class="text-muted">ACTIVE</span>
+                            {% endif %}
+                        </td>
+                        <td style="display:flex; gap:0.4rem;">
+                            {% if not obj.is_completed %}
+                            <form method="post" action="{% url 'objective_complete' obj.pk %}">
+                                {% csrf_token %}
+                                <input type="hidden" name="next" value="objectives_list">
+                                <button type="submit" class="sys-btn sys-btn-success" style="padding:0.25rem 0.6rem;font-size:0.78rem;">Clear</button>
+                            </form>
+                            {% endif %}
+                            <form method="post" action="{% url 'objective_delete' obj.pk %}">
+                                {% csrf_token %}
+                                <input type="hidden" name="next" value="objectives_list">
+                                <button type="submit" class="sys-btn sys-btn-danger" style="padding:0.25rem 0.6rem;font-size:0.78rem;">Drop</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% else %}
+            <p class="text-muted">No quests found in this filter.</p>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+(function () {
+    const horizon = document.getElementById('id_horizon');
+    const category = document.getElementById('id_category');
+    if (!horizon || !category) return;
+    const catGroup = category.closest('.sys-form-group');
+    function toggleCategory() {
+        if (horizon.value === 'LONG_2Y' || horizon.value === 'LONG_5Y') {
+            catGroup.style.display = 'none';
+        } else {
+            catGroup.style.display = 'block';
+        }
+    }
+    horizon.addEventListener('change', toggleCategory);
+    toggleCategory();
+})();
+</script>
+{% endblock %}

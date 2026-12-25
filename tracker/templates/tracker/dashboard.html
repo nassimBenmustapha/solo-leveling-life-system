@@ -1,0 +1,310 @@
+{% extends 'tracker/base.html' %}
+{% block title %}SYSTEM // Hunter Status{% endblock %}
+
+{% block content %}
+<!-- Hunter Status Header -->
+<div class="sys-panel" style="margin-bottom: 1.5rem;">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem;">
+        <div>
+            <div class="stat-label">PLAYER: {{ user.username|upper }}</div>
+            <div style="display:flex; align-items:center; gap:0.8rem; margin-top:0.25rem;">
+                <span class="stat-value">LV. {{ profile.level }}</span>
+                <span class="rank-badge rank-{{ profile.rank }}">{{ profile.rank }}-RANK</span>
+                <span class="text-muted" style="font-size:1.1rem;">{{ profile.title }}</span>
+            </div>
+        </div>
+        <div style="min-width: 260px; flex: 1; max-width: 420px;">
+            <div style="display:flex; justify-content:space-between; font-size:0.85rem;">
+                <span class="text-muted">EXP PROGRESS</span>
+                <span>{{ profile.xp }} / {{ profile.xp_to_next_level }} XP ({{ profile.xp_percentage }}%)</span>
+            </div>
+            <div class="xp-bar-wrap">
+                <div class="xp-bar-fill" style="width: {{ profile.xp_percentage }}%;"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Key Metrics -->
+<div class="sys-grid-4">
+    {% if profile.enable_quests %}
+    <div class="sys-panel">
+        <div class="stat-label">Active Quests</div>
+        <div class="stat-value">{{ active_count }}</div>
+    </div>
+    <div class="sys-panel">
+        <div class="stat-label">Quests Cleared</div>
+        <div class="stat-value text-green">{{ completed_count }}</div>
+    </div>
+    {% endif %}
+    {% if profile.enable_finance %}
+    <div class="sys-panel">
+        <div class="stat-label">Treasury Balance</div>
+        <div class="stat-value {% if balance >= 0 %}text-gold{% else %}text-red{% endif %}">{{ balance }} {{ profile.currency_symbol }}</div>
+    </div>
+    <div class="sys-panel">
+        <div class="stat-label">Income / Expense</div>
+        <div style="font-size:1.1rem; font-weight:700; margin-top:0.35rem;">
+            <span class="text-green">+{{ income_total }} {{ profile.currency_symbol }}</span>
+            <span class="text-muted"> / </span>
+            <span class="text-red">-{{ expense_total }} {{ profile.currency_symbol }}</span>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Player Skills & Performance Analytics (Radar + Deltas + Line Chart) -->
+<div class="sys-grid-4" style="grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); margin-bottom: 1.5rem;">
+    <div class="sys-panel">
+        <div class="sys-title">[ SKILL OVERVIEW ]</div>
+        <p class="text-muted" style="font-size:0.85rem; margin-bottom:0.8rem;">Your Hunter stats across 6 core attributes</p>
+        <canvas id="skillRadarChart" height="230"></canvas>
+    </div>
+
+    <div class="sys-panel">
+        <div class="sys-title">[ STAT PERFORMANCE ]</div>
+        <p class="text-muted" style="font-size:0.85rem; margin-bottom:1rem;">Recent progression &amp; consistency</p>
+        <div style="display:flex; flex-direction:column; gap:0.9rem;">
+            {% if profile.enable_quests %}
+            <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(0,229,255,0.1); padding-bottom:0.6rem;">
+                <div>
+                    <div class="text-muted" style="font-size:0.85rem;">Quest Mastery</div>
+                    <div style="font-family:'Orbitron',sans-serif; font-size:1.25rem; color:#fff;">{{ completed_count }}</div>
+                </div>
+                <span class="text-green" style="font-weight:700;">&#8599; +{{ completed_count|add:1 }}0%</span>
+            </div>
+            {% endif %}
+            <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(0,229,255,0.1); padding-bottom:0.6rem;">
+                <div>
+                    <div class="text-muted" style="font-size:0.85rem;">Hunter Level</div>
+                    <div style="font-family:'Orbitron',sans-serif; font-size:1.25rem; color:#fff;">LV. {{ profile.level }}</div>
+                </div>
+                <span class="text-green" style="font-weight:700;">&#8599; {{ profile.rank }}-Rank</span>
+            </div>
+            {% if profile.enable_finance %}
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+                <div>
+                    <div class="text-muted" style="font-size:0.85rem;">Treasury Net</div>
+                    <div style="font-family:'Orbitron',sans-serif; font-size:1.25rem; color:#fff;">{{ balance }} {{ profile.currency_symbol }}</div>
+                </div>
+                <span class="{% if balance >= 0 %}text-green{% else %}text-red{% endif %}" style="font-weight:700;">
+                    {% if balance >= 0 %}&#8599; Positive{% else %}&#8600; Deficit{% endif %}
+                </span>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="sys-panel">
+        <div class="sys-title">[ OVERALL PERFORMANCE ]</div>
+        <p class="text-muted" style="font-size:0.85rem; margin-bottom:0.8rem;">XP &amp; activity trend</p>
+        <canvas id="perfLineChart" height="230"></canvas>
+    </div>
+</div>
+
+<!-- Main Dashboard Columns -->
+<div class="sys-grid-2">
+    {% if profile.enable_quests %}
+    <!-- Active Quests -->
+    <div class="sys-panel">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+            <div class="sys-title" style="margin-bottom:0;">[ ACTIVE QUESTS ]</div>
+            <a href="{% url 'objectives_list' %}" style="font-size:0.85rem;">View All &rarr;</a>
+        </div>
+
+        {% if active_objectives %}
+            <table class="sys-table">
+                <thead>
+                    <tr>
+                        <th>Quest</th>
+                        <th>Rank</th>
+                        <th>Reward</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for obj in active_objectives %}
+                    <tr>
+                        <td>
+                            <strong>{{ obj.title }}</strong><br>
+                            <small class="text-muted">{{ obj.get_category_display }}</small>
+                        </td>
+                        <td><span class="rank-badge rank-{{ obj.difficulty }}">{{ obj.difficulty }}</span></td>
+                        <td class="text-gold">+{{ obj.xp_reward }} XP</td>
+                        <td>
+                            <form method="post" action="{% url 'objective_complete' obj.pk %}">
+                                {% csrf_token %}
+                                <input type="hidden" name="next" value="dashboard">
+                                <button type="submit" class="sys-btn sys-btn-success" style="padding:0.3rem 0.65rem;font-size:0.8rem;">Clear</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% else %}
+            <p class="text-muted">No active quests. Accept a new quest below or in the Quests tab.</p>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    {% if profile.enable_finance %}
+    <!-- Recent Treasury -->
+    <div class="sys-panel">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+            <div class="sys-title" style="margin-bottom:0;">[ TREASURY LOG ]</div>
+            <a href="{% url 'finance_list' %}" style="font-size:0.85rem;">View All &rarr;</a>
+        </div>
+
+        {% if recent_transactions %}
+            <table class="sys-table">
+                <thead>
+                    <tr>
+                        <th>Item</th>
+                        <th>Category</th>
+                        <th>Amount</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for tx in recent_transactions %}
+                    <tr>
+                        <td>
+                            <strong>{{ tx.title }}</strong><br>
+                            <small class="text-muted">{{ tx.date }}</small>
+                        </td>
+                        <td class="text-muted">{{ tx.get_category_display }}</td>
+                        <td class="{% if tx.transaction_type == 'INCOME' %}text-green{% else %}text-red{% endif %}" style="font-weight:700;">
+                            {% if tx.transaction_type == 'INCOME' %}+{% else %}-{% endif %}{{ tx.amount }} {{ profile.currency_symbol }}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% else %}
+            <p class="text-muted">No transactions recorded yet.</p>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+
+<!-- Quick Add Forms -->
+<div class="sys-grid-2">
+    {% if profile.enable_quests %}
+    <div class="sys-panel">
+        <div class="sys-title">[ QUICK QUEST ]</div>
+        <form method="post" action="{% url 'objective_create' %}">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="dashboard">
+            {% for field in objective_form %}
+                <div class="sys-form-group">
+                    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                </div>
+            {% endfor %}
+            <button type="submit" class="sys-btn">Accept Quest</button>
+        </form>
+    </div>
+    {% endif %}
+
+    {% if profile.enable_finance %}
+    <div class="sys-panel">
+        <div class="sys-title">[ QUICK TRANSACTION ]</div>
+        <form method="post" action="{% url 'transaction_create' %}">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="dashboard">
+            {% for field in transaction_form %}
+                <div class="sys-form-group">
+                    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                </div>
+            {% endfor %}
+            <button type="submit" class="sys-btn">Record Transaction</button>
+        </form>
+    </div>
+    {% endif %}
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+(function () {
+    const radarCtx = document.getElementById('skillRadarChart');
+    if (radarCtx) {
+        new Chart(radarCtx, {
+            type: 'radar',
+            data: {
+                labels: ['Strength', 'Intelligence', 'Agility', 'Vitality', 'Finance', 'Discipline'],
+                datasets: [{
+                    label: 'My Stats',
+                    data: [
+                        Math.min(100, 35 + {{ profile.level }} * 6),
+                        Math.min(100, 40 + {{ completed_count }} * 8),
+                        Math.min(100, 30 + {{ active_count }} * 7),
+                        Math.min(100, 45 + {{ profile.level }} * 5),
+                        {% if balance > 0 %}80{% else %}35{% endif %},
+                        Math.min(100, 40 + {{ profile.xp_percentage }} * 0.6)
+                    ],
+                    borderColor: '#ff2e93',
+                    backgroundColor: 'rgba(255, 46, 147, 0.18)',
+                    borderWidth: 2,
+                    pointBackgroundColor: '#ff2e93'
+                }, {
+                    label: 'Target Rank',
+                    data: [75, 75, 75, 75, 75, 75],
+                    borderColor: '#00e5ff',
+                    backgroundColor: 'rgba(0, 229, 255, 0.08)',
+                    borderWidth: 1.5,
+                    pointRadius: 2
+                }]
+            },
+            options: {
+                scales: {
+                    r: {
+                        min: 0,
+                        max: 100,
+                        ticks: { display: false },
+                        grid: { color: 'rgba(0, 229, 255, 0.15)' },
+                        angleLines: { color: 'rgba(0, 229, 255, 0.15)' },
+                        pointLabels: { color: '#7e94b5', font: { size: 11 } }
+                    }
+                },
+                plugins: { legend: { labels: { color: '#e2f1ff' } } }
+            }
+        });
+    }
+
+    const lineCtx = document.getElementById('perfLineChart');
+    if (lineCtx) {
+        new Chart(lineCtx, {
+            type: 'line',
+            data: {
+                labels: ['W1', 'W2', 'W3', 'W4', 'Now'],
+                datasets: [{
+                    label: 'Hunter Power',
+                    data: [20, 35, 30, 55, Math.max(40, {{ profile.level }} * 15 + {{ profile.xp_percentage }} * 0.3)],
+                    borderColor: '#9d4edd',
+                    backgroundColor: 'rgba(157, 78, 221, 0.15)',
+                    tension: 0.4,
+                    fill: true,
+                    borderWidth: 2.5
+                }, {
+                    label: 'Baseline',
+                    data: [30, 32, 34, 36, 38],
+                    borderColor: '#00e5ff',
+                    borderDash: [5, 5],
+                    tension: 0.3,
+                    borderWidth: 1.5,
+                    pointRadius: 0
+                }]
+            },
+            options: {
+                scales: {
+                    x: { ticks: { color: '#7e94b5' }, grid: { display: false } },
+                    y: { ticks: { color: '#7e94b5' }, grid: { color: 'rgba(0, 229, 255, 0.08)' } }
+                },
+                plugins: { legend: { labels: { color: '#e2f1ff' } } }
+            }
+        });
+    }
+})();
+</script>
+{% endblock %}

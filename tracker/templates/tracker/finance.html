@@ -1,0 +1,194 @@
+{% extends 'tracker/base.html' %}
+{% block title %}SYSTEM // Treasury{% endblock %}
+
+{% block content %}
+<div class="sys-grid-4" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));">
+    <div class="sys-panel">
+        <div class="stat-label">Total Balance</div>
+        <div class="stat-value {% if balance >= 0 %}text-gold{% else %}text-red{% endif %}">{{ balance }} {{ profile.currency_symbol }}</div>
+    </div>
+    <div class="sys-panel">
+        <div class="stat-label">Total Income</div>
+        <div class="stat-value text-green">+{{ income_total }} {{ profile.currency_symbol }}</div>
+    </div>
+    <div class="sys-panel">
+        <div class="stat-label">Total Expenses</div>
+        <div class="stat-value text-red">-{{ expense_total }} {{ profile.currency_symbol }}</div>
+    </div>
+    <div class="sys-panel">
+        <div class="stat-label">Daily / Monthly Budget</div>
+        <div style="font-family:'Orbitron',sans-serif; font-size:1.3rem; color:var(--cyan); margin-top:0.25rem;">
+            {{ profile.daily_budget }} {{ profile.currency_symbol }} <span class="text-muted" style="font-size:0.85rem;">/ day</span>
+        </div>
+        <div class="text-gold" style="font-size:0.95rem; font-weight:700;">
+            Auto Monthly: {{ profile.monthly_budget }} {{ profile.currency_symbol }}
+        </div>
+    </div>
+</div>
+
+<!-- Daily Budget Setter & Expense Diagram -->
+<div class="sys-grid-2" style="margin-bottom: 1.5rem;">
+    <div class="sys-panel">
+        <div class="sys-title">[ DAILY &amp; MONTHLY BUDGET ]</div>
+        <p class="text-muted" style="margin-bottom:1rem; font-size:0.9rem;">
+            Set your daily budget and the System automatically calculates your 30-day monthly budget.
+        </p>
+        <form method="post" action="{% url 'set_budget' %}" style="display:flex; gap:0.8rem; align-items:flex-end; flex-wrap:wrap; margin-bottom:1.2rem;">
+            {% csrf_token %}
+            <div class="sys-form-group" style="flex:1; min-width:160px; margin-bottom:0;">
+                <label for="daily_budget">Daily Budget ({{ profile.currency_symbol }} / Day)</label>
+                <input type="number" step="0.01" min="0" name="daily_budget" id="daily_budget" value="{{ profile.daily_budget }}" required>
+            </div>
+            <button type="submit" class="sys-btn">Save Budget</button>
+        </form>
+
+        <form method="post" action="{% url 'set_currency' %}" style="display:flex; gap:0.8rem; align-items:flex-end; flex-wrap:wrap;">
+            {% csrf_token %}
+            <div class="sys-form-group" style="flex:1; min-width:160px; margin-bottom:0;">
+                <label for="currency">Currency (Devise)</label>
+                <select name="currency" id="currency">
+                    {% for code, label in profile.CURRENCY_CHOICES %}
+                        <option value="{{ code }}" {% if profile.currency == code %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <button type="submit" class="sys-btn sys-btn-success">Set Currency</button>
+        </form>
+    </div>
+
+    <div class="sys-panel">
+        <div class="sys-title">[ EXPENSE DIAGRAM ]</div>
+        {% if cat_values %}
+            <div style="max-width: 260px; margin: 0 auto;">
+                <canvas id="expenseChart" height="200"></canvas>
+            </div>
+        {% else %}
+            <p class="text-muted">Record an expense to see your spending diagram.</p>
+        {% endif %}
+    </div>
+</div>
+
+{% if daily_labels %}
+<div class="sys-panel" style="margin-bottom: 1.5rem;">
+    <div class="sys-title">[ DAILY SPENDING TREND ]</div>
+    <canvas id="dailyTrendChart" height="95"></canvas>
+</div>
+{% endif %}
+
+<div class="sys-grid-2" style="grid-template-columns: 1fr 2fr;">
+    <div class="sys-panel">
+        <div class="sys-title">[ RECORD TRANSACTION ]</div>
+        <form method="post" action="{% url 'transaction_create' %}">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="finance_list">
+            {% for field in form %}
+                <div class="sys-form-group">
+                    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                </div>
+            {% endfor %}
+            <button type="submit" class="sys-btn" style="width:100%;">Save Record</button>
+        </form>
+    </div>
+
+    <div class="sys-panel">
+        <div class="sys-title">[ TRANSACTION HISTORY ]</div>
+        {% if transactions %}
+            <table class="sys-table">
+                <thead>
+                    <tr>
+                        <th>Title</th>
+                        <th>Category</th>
+                        <th>Date</th>
+                        <th>Amount</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for tx in transactions %}
+                    <tr>
+                        <td><strong>{{ tx.title }}</strong></td>
+                        <td class="text-muted">{{ tx.get_category_display }}</td>
+                        <td class="text-muted">{{ tx.date }}</td>
+                        <td class="{% if tx.transaction_type == 'INCOME' %}text-green{% else %}text-red{% endif %}" style="font-weight:700;">
+                            {% if tx.transaction_type == 'INCOME' %}+{% else %}-{% endif %}{{ tx.amount }} {{ profile.currency_symbol }}
+                        </td>
+                        <td>
+                            <form method="post" action="{% url 'transaction_delete' tx.pk %}">
+                                {% csrf_token %}
+                                <input type="hidden" name="next" value="finance_list">
+                                <button type="submit" class="sys-btn sys-btn-danger" style="padding:0.25rem 0.6rem;font-size:0.78rem;">Delete</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% else %}
+            <p class="text-muted">No transactions recorded yet.</p>
+        {% endif %}
+    </div>
+</div>
+
+{% if cat_values or daily_labels %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+(function () {
+    const ctx = document.getElementById('expenseChart');
+    if (ctx) {
+        new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: {{ cat_labels|safe }},
+                datasets: [{
+                    data: {{ cat_values|safe }},
+                    backgroundColor: ['#00e5ff', '#ff3b5c', '#9d4edd', '#ffd166', '#00f59b', '#38bdf8', '#f472b6'],
+                    borderColor: '#050811',
+                    borderWidth: 2
+                }]
+            },
+            options: {
+                plugins: {
+                    legend: { position: 'bottom', labels: { color: '#e2f1ff' } }
+                }
+            }
+        });
+    }
+
+    const trendCtx = document.getElementById('dailyTrendChart');
+    if (trendCtx) {
+        new Chart(trendCtx, {
+            type: 'line',
+            data: {
+                labels: {{ daily_labels|safe }},
+                datasets: [{
+                    label: 'Daily Expenses ({{ profile.currency_symbol }})',
+                    data: {{ daily_expenses|safe }},
+                    borderColor: '#9d4edd',
+                    backgroundColor: 'rgba(157, 78, 221, 0.16)',
+                    tension: 0.4,
+                    fill: true,
+                    borderWidth: 2.5
+                }, {
+                    label: 'Daily Budget',
+                    data: {{ daily_budget_line|safe }},
+                    borderColor: '#00e5ff',
+                    borderDash: [5, 5],
+                    tension: 0.3,
+                    borderWidth: 1.5,
+                    pointRadius: 0
+                }]
+            },
+            options: {
+                scales: {
+                    x: { ticks: { color: '#7e94b5' }, grid: { display: false } },
+                    y: { ticks: { color: '#7e94b5' }, grid: { color: 'rgba(0, 229, 255, 0.08)' } }
+                },
+                plugins: { legend: { labels: { color: '#e2f1ff' } } }
+            }
+        });
+    }
+})();
+</script>
+{% endif %}
+{% endblock %}
