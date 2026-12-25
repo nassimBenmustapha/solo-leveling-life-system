@@ -1,4 +1,6 @@
 from pathlib import Path
+import os
+import shutil
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -50,10 +52,19 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'system_core.wsgi.application'
 
+_sqlite_src = BASE_DIR / 'db.sqlite3'
+if os.environ.get('VERCEL') and _sqlite_src.exists():
+    _sqlite_dst = Path('/tmp/db.sqlite3')
+    if (not _sqlite_dst.exists()) or (_sqlite_src.stat().st_mtime > _sqlite_dst.stat().st_mtime):
+        shutil.copy2(_sqlite_src, _sqlite_dst)
+    _sqlite_name = _sqlite_dst
+else:
+    _sqlite_name = _sqlite_src
+
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+        'NAME': _sqlite_name,
     }
 }
 
@@ -82,4 +93,7 @@ LOGIN_REDIRECT_URL = 'dashboard'
 LOGOUT_REDIRECT_URL = 'login'
 
 STATIC_ROOT = BASE_DIR / 'staticfiles'
-STORAGES = {'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'}, 'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage'}}
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage'},
+}
